@@ -61,21 +61,6 @@ const PublicRoute = ({ children }) => {
   return children;
 };
 
-// Home page: signed-in staff see the dashboard; everyone else lands on customer booking
-const HomeRoute = () => {
-  const { user, loading } = useAuth();
-
-  if (loading) {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-slate-50">
-        <div className="animate-spin w-8 h-8 border-4 border-primary-600 border-t-transparent rounded-full" />
-      </div>
-    );
-  }
-
-  return user ? <DashboardPage /> : <Navigate to="/book" replace />;
-};
-
 // Main App Routes
 const AppRoutes = () => {
   return (
@@ -95,7 +80,11 @@ const AppRoutes = () => {
       <Route path="/admin-setup" element={<AdminSetupPage />} />
 
       {/* Protected Routes */}
-      <Route path="/" element={<HomeRoute />} />
+      <Route path="/" element={
+        <ProtectedRoute>
+          <DashboardPage />
+        </ProtectedRoute>
+      } />
 
       <Route path="/customers" element={
         <ProtectedRoute allowedRoles={['Admin', 'Cashier', 'Groomer']}>

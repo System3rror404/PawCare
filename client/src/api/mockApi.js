@@ -433,7 +433,7 @@ export const getDashboardData = async (userRole, userId) => {
     return groups;
   }, {});
   const todayTransactions = transactions.filter(transaction =>
-    String(transaction.Payment_Date || transaction.Invoice_Date || '').slice(0, 10) === today
+    String(transaction.Invoice_Date || '').slice(0, 10) === today
   );
   const todayRevenue = todayTransactions.reduce((total, transaction) =>
     total + Math.max(0, Number(transaction.Paid_Amount ?? transaction.Paid ?? 0)), 0);
@@ -507,14 +507,10 @@ export const getReportSummary = async (startDate, endDate) => {
   } catch (error) {
     if (error.message === 'API Error: 404') {
       const transactions = (await getFallbackReportTransactions())
-        .filter(transaction => isDateInRange(
-          transaction.Payment_Date || transaction.Transaction_Date,
-          startDate,
-          endDate
-        ));
+        .filter(transaction => isDateInRange(transaction.Transaction_Date, startDate, endDate));
       const summary = { byDay: {}, byService: {}, byPaymentMethod: {} };
       transactions.forEach(transaction => {
-        const date = String(transaction.Payment_Date || transaction.Transaction_Date || '').slice(0, 10);
+        const date = String(transaction.Transaction_Date || '').slice(0, 10);
         if (transaction.Paid_Amount > 0) summary.byDay[date] = (summary.byDay[date] || 0) + transaction.Paid_Amount;
         if (transaction.Paid_Amount <= 0) return;
         transaction.Details.forEach(detail => {
@@ -569,7 +565,7 @@ export const getReportStatistical = async () => {
       }
       const trendsByMonth = new Map(monthlyTrends.map(trend => [trend.month, trend]));
       transactions.filter(transaction => transaction.Paid_Amount > 0).forEach(transaction => {
-        const monthKey = String(transaction.Payment_Date || transaction.Transaction_Date || '').slice(0, 7);
+        const monthKey = String(transaction.Transaction_Date || '').slice(0, 7);
         const trend = trendsByMonth.get(monthKey);
         if (trend) trend.revenue += transaction.Paid_Amount;
       });

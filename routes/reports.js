@@ -43,7 +43,7 @@ module.exports = (pool) => {
       const result = await request.query(`
         SELECT th.Transaction_Header_ID, th.Service_Invoice_Number,
                th.Invoice_Date AS Transaction_Date, th.Invoice_Date,
-               th.Payment_Date, th.Payment_ID, th.Status_ID, st.Status_Name,
+               th.Payment_ID, th.Status_ID, st.Status_Name,
                COALESCE(SUM(td.Unit_Price), 0) AS Total_Amount,
                CASE WHEN st.Status_Name = 'Completed' THEN COALESCE(SUM(td.Unit_Price), 0) ELSE 0 END AS Paid_Amount,
                CONCAT(c.First_Name, ' ', c.Last_Name) AS Customer_Name,
@@ -57,7 +57,7 @@ module.exports = (pool) => {
         WHERE th.Invoice_Date >= @startDate
           AND th.Invoice_Date < DATEADD(DAY, 1, @endDate)
         GROUP BY th.Transaction_Header_ID, th.Service_Invoice_Number, th.Invoice_Date,
-                 th.Payment_Date, th.Payment_ID, th.Status_ID, st.Status_Name,
+                 th.Payment_ID, th.Status_ID, st.Status_Name,
                  c.First_Name, c.Last_Name, p.Pet_Name
         ORDER BY th.Invoice_Date DESC, th.Transaction_Header_ID DESC
       `);
@@ -112,7 +112,7 @@ module.exports = (pool) => {
         .input('startDate', sql.Date, range.startDate)
         .input('endDate', sql.Date, range.endDate)
         .query(`
-          SELECT CONVERT(VARCHAR(10), COALESCE(th.Payment_Date, th.Invoice_Date), 23) AS Report_Date,
+          SELECT CONVERT(VARCHAR(10), th.Invoice_Date, 23) AS Report_Date,
                  pm.Payment_Method, sv.Service_Name, td.Unit_Price
           FROM dbo.TRANSACTION_HEADER th
           JOIN dbo.TRANSACTION_DETAILS td ON td.Transaction_Header_ID = th.Transaction_Header_ID
@@ -120,8 +120,8 @@ module.exports = (pool) => {
           JOIN dbo.PAYMENTS pm ON pm.Payment_ID = th.Payment_ID
           JOIN dbo.STATUS st ON st.Status_ID = th.Status_ID
           WHERE st.Status_Name = 'Completed'
-            AND COALESCE(th.Payment_Date, th.Invoice_Date) >= @startDate
-            AND COALESCE(th.Payment_Date, th.Invoice_Date) < DATEADD(DAY, 1, @endDate)
+            AND th.Invoice_Date >= @startDate
+            AND th.Invoice_Date < DATEADD(DAY, 1, @endDate)
         `);
 
       const summary = { byDay: {}, byService: {}, byPaymentMethod: {} };
@@ -181,15 +181,15 @@ module.exports = (pool) => {
             CONVERT(VARCHAR(7), GETDATE(), 126) AS Current_Month
         `),
         pool.request().query(`
-          SELECT CONVERT(VARCHAR(7), COALESCE(th.Payment_Date, th.Invoice_Date), 126) AS Report_Month,
+          SELECT CONVERT(VARCHAR(7), th.Invoice_Date, 126) AS Report_Month,
                  SUM(td.Unit_Price) AS Revenue
           FROM dbo.TRANSACTION_HEADER th
           JOIN dbo.TRANSACTION_DETAILS td ON td.Transaction_Header_ID = th.Transaction_Header_ID
           JOIN dbo.STATUS transactionStatus ON transactionStatus.Status_ID = th.Status_ID
           WHERE transactionStatus.Status_Name = 'Completed'
-            AND COALESCE(th.Payment_Date, th.Invoice_Date) >= DATEADD(MONTH, -11, DATEFROMPARTS(YEAR(GETDATE()), MONTH(GETDATE()), 1))
-            AND COALESCE(th.Payment_Date, th.Invoice_Date) < DATEADD(MONTH, 1, DATEFROMPARTS(YEAR(GETDATE()), MONTH(GETDATE()), 1))
-          GROUP BY CONVERT(VARCHAR(7), COALESCE(th.Payment_Date, th.Invoice_Date), 126)
+            AND th.Invoice_Date >= DATEADD(MONTH, -11, DATEFROMPARTS(YEAR(GETDATE()), MONTH(GETDATE()), 1))
+            AND th.Invoice_Date < DATEADD(MONTH, 1, DATEFROMPARTS(YEAR(GETDATE()), MONTH(GETDATE()), 1))
+          GROUP BY CONVERT(VARCHAR(7), th.Invoice_Date, 126)
         `),
         pool.request().query(`
           SELECT CONVERT(VARCHAR(7), a.Appointment_Date, 126) AS Report_Month,

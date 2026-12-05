@@ -233,8 +233,7 @@ module.exports = (pool) => {
         .query(`
           UPDATE TRANSACTION_HEADER
           SET Status_ID = (SELECT Status_ID FROM STATUS WHERE Status_Name = @statusName),
-              Payment_ID = COALESCE(@paymentId, Payment_ID),
-              Payment_Date = CASE WHEN @statusName = 'Completed' THEN GETDATE() ELSE Payment_Date END
+              Payment_ID = COALESCE(@paymentId, Payment_ID)
           WHERE Transaction_Header_ID = @id
         `);
 

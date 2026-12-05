@@ -1,3 +1,7 @@
+-- Canonical fresh-install schema for SQL Server and Azure SQL.
+-- Includes the final payment, appointment-services, and status-consistency schema.
+-- Connect to an empty database first, then run this file once.
+
 CREATE TABLE STATUS (
   Status_ID   INT PRIMARY KEY IDENTITY(1,1),
   Status_Name VARCHAR(20) NOT NULL
@@ -99,7 +103,6 @@ CREATE TABLE TRANSACTION_HEADER (
   Processed_By           INT NOT NULL FOREIGN KEY REFERENCES USERS(User_ID),
   Service_Invoice_Number VARCHAR(30) NOT NULL UNIQUE,
   Invoice_Date           DATE NOT NULL DEFAULT GETDATE(),
-  Payment_Date           DATE NULL,
   Reference_Num          VARCHAR(100) NULL,
   Amount_Tendered        DECIMAL(12,2) NULL,
   Change_Due             DECIMAL(12,2) NOT NULL DEFAULT 0,
@@ -255,7 +258,7 @@ GO
 
 CREATE VIEW vw_BillingReceipt AS
 SELECT th.Transaction_Header_ID, th.Service_Invoice_Number, th.Invoice_Date,
-th.Payment_Date, pm.Payment_Method, u.First_Name AS Processed_By_First,
+pm.Payment_Method, u.First_Name AS Processed_By_First,
 u.Last_Name AS Processed_By_Last, a.Appointment_Date, sv.Service_Name, td.Unit_Price
 FROM TRANSACTION_HEADER th
 JOIN TRANSACTION_DETAILS td ON td.Transaction_Header_ID = th.Transaction_Header_ID
@@ -266,7 +269,7 @@ JOIN PAYMENTS pm            ON pm.Payment_ID    = th.Payment_ID;
 GO
 
 CREATE VIEW vw_DailySalesSummary AS
-SELECT CAST(COALESCE(th.Payment_Date, th.Invoice_Date) AS DATE) AS Sales_Date, pm.Payment_Method,
+SELECT CAST(th.Invoice_Date AS DATE) AS Sales_Date, pm.Payment_Method,
 COUNT(DISTINCT th.Transaction_Header_ID) AS Receipts,
 SUM(td.Unit_Price) AS Total_Sales
 FROM TRANSACTION_HEADER th
@@ -274,7 +277,7 @@ JOIN TRANSACTION_DETAILS td ON td.Transaction_Header_ID = th.Transaction_Header_
 JOIN PAYMENTS pm            ON pm.Payment_ID = th.Payment_ID
 JOIN STATUS transactionStatus ON transactionStatus.Status_ID = th.Status_ID
 WHERE transactionStatus.Status_Name = 'Completed'
-GROUP BY CAST(COALESCE(th.Payment_Date, th.Invoice_Date) AS DATE), pm.Payment_Method;
+GROUP BY CAST(th.Invoice_Date AS DATE), pm.Payment_Method;
 GO
 
 CREATE VIEW vw_GroomerProductivity AS
@@ -728,8 +731,8 @@ UPDATE APPOINTMENTS SET Status_ID = @Completed
 WHERE Appointment_ID = @Appointment_ID AND Status_ID = @Confirmed;
 DECLARE @Invoice VARCHAR(30) = 'INV-' + CAST(YEAR(GETDATE()) AS VARCHAR(4)) + '-'
 + RIGHT('0000' + CAST(@Appointment_ID AS VARCHAR(10)), 4);
-INSERT INTO TRANSACTION_HEADER (Appointment_ID, Processed_By, Service_Invoice_Number, Payment_Date, Payment_ID, Status_ID)
-VALUES (@Appointment_ID, @Processed_By, @Invoice, NULL, @Payment_ID, @Pending);
+INSERT INTO TRANSACTION_HEADER (Appointment_ID, Processed_By, Service_Invoice_Number, Payment_ID, Status_ID)
+VALUES (@Appointment_ID, @Processed_By, @Invoice, @Payment_ID, @Pending);
 DECLARE @Header_ID INT = SCOPE_IDENTITY();
 INSERT INTO TRANSACTION_DETAILS (Transaction_Header_ID, Service_ID, Unit_Price)
 SELECT @Header_ID, aps.Service_ID, sv.Price

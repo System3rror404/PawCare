@@ -70,7 +70,6 @@ module.exports = async (pool, transactionId, paymentId, amount, referenceNumber)
       SET Status_ID = @statusId,
           Payment_ID = @paymentId,
       Reference_Num = @referenceNum,
-          Payment_Date = GETDATE(),
           Amount_Tendered = @amountTendered,
           Change_Due = @changeDue
       OUTPUT INSERTED.Transaction_Header_ID
